@@ -1027,13 +1027,41 @@ Definición de terminado para una funcionalidad:
 - Sin introducir una espera bloqueante fuera de presupuesto.
 - Documentación mínima actualizada.
 
-## 20. Decisiones abiertas antes de comenzar arte
+## 20. Dirección visual provisional y decisiones abiertas
+
+### 20.1 Dirección visual fijada para Fase 1
+
+El juego utilizará una dirección **2.5D estilizada**, implementada como
+renderizado 2D en Flame:
+
+- Cámara fija diagonal/isométrica; no se utilizará un mundo 3D real en la beta.
+- Profundidad simulada mediante sombras, capas, elevación de fichas, partículas
+  y pequeñas animaciones de escala.
+- Tablero compacto tipo diorama con casillas grandes, legibles y originales.
+- Fichas caricaturescas con silueta, color de equipo y sombra proyectada.
+- Paleta luminosa, formas redondeadas, contornos suaves y alto contraste.
+- Negocios representados por pequeños íconos/edificios, no por texto diminuto.
+- Minijuegos con el mismo lenguaje de color, pero en arenas independientes.
+- Cultura latinoamericana presente en lugares, objetos, humor y ambientación,
+  sin depender de estereotipos.
+
+El estilo principal **no será pixel art**. El pixel art se descarta para la beta
+porque reduce la legibilidad en teléfonos pequeños, complica la escala entre
+resoluciones y no aporta una diferenciación suficiente frente a juegos retro
+genéricos. Podrán utilizarse pequeños acentos pixelados en emotes o efectos si
+encajan con la identidad final.
+
+La Fase 1 no necesita arte final. El greybox utilizará polígonos, círculos,
+rectángulos, sombras simples y colores de distrito; la arquitectura visual debe
+permitir reemplazar cada placeholder por un sprite final sin cambiar las reglas.
+
+### 20.2 Decisiones que siguen abiertas
 
 Estas decisiones no bloquean el greybox:
 
 - Nombre comercial definitivo.
 - Tema exacto: negocios urbanos, turismo original o mercados latinoamericanos.
-- Tono visual y personajes.
+- Personajes y fichas finales.
 - Música y voz.
 - Modelo de monetización posterior.
 - Países del soft launch después de México.

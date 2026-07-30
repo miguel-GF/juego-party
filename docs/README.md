@@ -35,5 +35,7 @@ docs/
 
 ## Estado actual
 
-El proyecto está en preproducción. No existe implementación. La siguiente fase
-es **Fase 0 — Fundamentos y prueba técnica**.
+El proyecto está en preproducción. La Fase 0 ya dejó el dominio, simulador y
+esqueleto Flutter listos; la fase activa es **Fase 1 — Greybox local jugable**.
+La app ya permite probar localmente el tablero 2.5D provisional, bots,
+negocios, sabotaje, mercado, minijuego, resultados y revancha.
