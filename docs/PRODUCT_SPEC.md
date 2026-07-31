@@ -628,6 +628,14 @@ Nakama authoritative match
 
 El cliente expresa intenciones; el servidor produce hechos.
 
+La escena visual sigue un límite explícito dentro del cliente: Flutter adapta el
+estado de partida a un `BoardVisualSnapshot`; Flame consume ese snapshot sin
+conocer economía, turnos ni autoridad. `BoardVisualConfig` define el tablero,
+`IsometricProjection` convierte coordenadas lógicas, `BoardSceneRenderer` dibuja
+las capas 2.5D y `CharacterVisualRenderer` permite cambiar placeholders por
+sprites o skins. Esta frontera debe mantenerse para soportar replays, tableros
+descargables y servidor autoritativo sin duplicar reglas.
+
 Ejemplo:
 
 ```text

@@ -10,6 +10,7 @@ import 'package:casilla_caos_domain/game_domain.dart';
 import 'package:flutter/material.dart';
 
 import 'casilla_caos_board_game.dart';
+import 'board_visual_model.dart';
 
 class GreyboxMatchPage extends StatefulWidget {
   const GreyboxMatchPage({super.key});
@@ -30,11 +31,18 @@ enum _Phase {
 }
 
 class _Player {
-  _Player(this.id, this.name, this.color, this.human);
+  _Player(
+    this.id,
+    this.name,
+    this.color,
+    this.human, {
+    this.skinId = 'default',
+  });
   final String id;
   final String name;
   final Color color;
   final bool human;
+  final String skinId;
   int position = 0;
   int cash = 100;
   final Set<String> properties = <String>{};
@@ -66,14 +74,30 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
         i == 0 ? 'Tu' : 'Jugador ' + (i + 1).toString(),
         _colors[i],
         i == 0,
+        skinId: switch (i) {
+          1 => 'neon',
+          2 => 'sunset',
+          _ => 'default',
+        },
       ),
   ];
   late final Map<String, _Property> _properties = <String, _Property>{
     for (final item in _config.properties) item.id: _Property(item),
   };
+  late final BoardVisualConfig _boardVisualConfig = BoardVisualConfig(
+    tiles: <BoardVisualTile>[
+      for (var index = 0; index < _config.board.length; index++)
+        BoardVisualTile(
+          gridPosition: BoardVisualConfig.standardPerimeter[index],
+          color: _tileColor(_config.board[index]),
+          marker: _markerForTile(_config.board[index]),
+        ),
+    ],
+    path: BoardVisualConfig.standardPerimeter,
+  );
   late final CasillaCaosBoardGame _boardGame = CasillaCaosBoardGame(
-    tileColors: _config.board.map(_tileColor).toList(growable: false),
-    positions: _players.map((item) => item.position).toList(growable: false),
+    config: _boardVisualConfig,
+    initialSnapshot: _visualSnapshot(),
   );
 
   _Phase _phase = _Phase.roll;
@@ -369,14 +393,29 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   }
 
   Widget _board() {
-    _boardGame.updatePositions(_players.map((item) => item.position));
-    _boardGame.updateRoll(_roll);
+    _boardGame.updateSnapshot(_visualSnapshot());
     return AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: GameWidget(game: _boardGame),
       ),
+    );
+  }
+
+  BoardVisualSnapshot _visualSnapshot() {
+    return BoardVisualSnapshot(
+      players: <BoardVisualPlayer>[
+        for (var index = 0; index < _players.length; index++)
+          BoardVisualPlayer(
+            seat: index,
+            id: _players[index].id,
+            position: _players[index].position,
+            color: _players[index].color,
+            skinId: _players[index].skinId,
+          ),
+      ],
+      roll: _roll,
     );
   }
 
@@ -1204,6 +1243,19 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
       BonusTile() => const Color(0xFF3EAD73),
       SabotageTile() => const Color(0xFFE55B44),
       RestTile() => const Color(0xFF5E6C8A),
+    };
+  }
+
+  BoardVisualMarker _markerForTile(TileDefinition tile) {
+    return switch (tile) {
+      StartTile() => BoardVisualMarker.start,
+      BusinessTile() => BoardVisualMarker.business,
+      EventTile() => BoardVisualMarker.event,
+      MarketTile() => BoardVisualMarker.market,
+      TaxTile() => BoardVisualMarker.tax,
+      BonusTile() => BoardVisualMarker.bonus,
+      SabotageTile() => BoardVisualMarker.sabotage,
+      RestTile() => BoardVisualMarker.rest,
     };
   }
 
