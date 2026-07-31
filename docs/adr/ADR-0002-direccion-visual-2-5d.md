@@ -34,8 +34,8 @@ escenario 3D real para la beta y el pixel art no será el estilo principal.
 
 ## Consecuencia
 
-La Fase 1 puede comenzar inmediatamente con un tablero atractivo como
-greybox: casillas coloreadas, íconos, fichas circulares, movimiento interpolado,
-rebote al caer y partículas simples. El arte de personajes, edificios y
-minijuegos se decidirá después de validar el loop. La tienda y las skins sólo
-se activarán después de esa validación y permanecerán fuera de la beta local.
+La Fase 1 ya utiliza una escena Flame con proyección isométrica, casillas por
+capas, caras laterales, sombras y personajes-placeholder con salto interpolado.
+El arte final de personajes, edificios y minijuegos se decidirá después de
+validar el loop. La tienda y las skins sólo se activarán después de esa
+validación y permanecerán fuera de la beta local.

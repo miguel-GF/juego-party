@@ -37,5 +37,6 @@ docs/
 
 El proyecto está en preproducción. La Fase 0 ya dejó el dominio, simulador y
 esqueleto Flutter listos; la fase activa es **Fase 1 — Greybox local jugable**.
-La app ya permite probar localmente el tablero 2.5D provisional, bots,
+La app ya permite probar localmente el tablero 2.5D renderizado con Flame,
+bots,
 negocios, sabotaje, mercado, minijuego, resultados y revancha.

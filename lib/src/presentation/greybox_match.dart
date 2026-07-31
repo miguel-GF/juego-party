@@ -4,10 +4,12 @@
 
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' as ui;
 
+import 'package:flame/game.dart';
 import 'package:casilla_caos_domain/game_domain.dart';
 import 'package:flutter/material.dart';
+
+import 'casilla_caos_board_game.dart';
 
 class GreyboxMatchPage extends StatefulWidget {
   const GreyboxMatchPage({super.key});
@@ -48,24 +50,6 @@ class _Property {
 }
 
 class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
-  static const List<ui.Offset> _coords = <ui.Offset>[
-    ui.Offset(0, 0),
-    ui.Offset(1, 0),
-    ui.Offset(2, 0),
-    ui.Offset(3, 0),
-    ui.Offset(4, 0),
-    ui.Offset(4, 1),
-    ui.Offset(4, 2),
-    ui.Offset(4, 3),
-    ui.Offset(4, 4),
-    ui.Offset(3, 4),
-    ui.Offset(2, 4),
-    ui.Offset(1, 4),
-    ui.Offset(0, 4),
-    ui.Offset(0, 3),
-    ui.Offset(0, 2),
-    ui.Offset(0, 1),
-  ];
   static const List<Color> _colors = <Color>[
     Color(0xFF4F7CFF),
     Color(0xFFFF5E7A),
@@ -87,6 +71,10 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   late final Map<String, _Property> _properties = <String, _Property>{
     for (final item in _config.properties) item.id: _Property(item),
   };
+  late final CasillaCaosBoardGame _boardGame = CasillaCaosBoardGame(
+    tileColors: _config.board.map(_tileColor).toList(growable: false),
+    positions: _players.map((item) => item.position).toList(growable: false),
+  );
 
   _Phase _phase = _Phase.roll;
   int _round = 1;
@@ -149,55 +137,63 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   }
 
   Widget _match(ThemeData theme) {
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Ronda ' +
-                        _round.toString() +
-                        ' de ' +
-                        _config.rounds.toString(),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Ronda ' +
+                          _round.toString() +
+                          ' de ' +
+                          _config.rounds.toString(),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      _message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_phase != _Phase.minigame)
+                Chip(
+                  avatar: CircleAvatar(
+                    backgroundColor: player.color,
+                    radius: 8,
+                  ),
+                  label: Text(
+                    humanTurn ? 'TU TURNO' : player.name.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    _message,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            if (_phase != _Phase.minigame)
-              Chip(
-                avatar: CircleAvatar(backgroundColor: player.color, radius: 8),
-                label: Text(
-                  humanTurn ? 'TU TURNO' : player.name.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  backgroundColor: Colors.white,
                 ),
-                backgroundColor: Colors.white,
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        _board(),
-        const SizedBox(height: 10),
-        _playersStrip(theme),
-        const SizedBox(height: 10),
-        _actions(),
-      ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          _board(),
+          const SizedBox(height: 10),
+          _playersStrip(theme),
+          const SizedBox(height: 10),
+          _actions(),
+        ],
+      ),
     );
   }
 
@@ -373,175 +369,13 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   }
 
   Widget _board() {
+    _boardGame.updatePositions(_players.map((item) => item.position));
+    _boardGame.updateRoll(_roll);
     return AspectRatio(
       aspectRatio: 1,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.maxWidth / 5;
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.001)
-              ..rotateX(-0.035),
-            child: Stack(
-              children: <Widget>[
-                for (var i = 0; i < _config.board.length; i++) _tile(i, size),
-                Positioned(
-                  left: size * 1.03,
-                  top: size * 1.03,
-                  width: size * 2.94,
-                  height: size * 2.94,
-                  child: _center(),
-                ),
-                for (var i = 0; i < _players.length; i++) _token(i, size),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _tile(int index, double size) {
-    final tile = _config.board[index];
-    final coordinate = _coords[index];
-    return Positioned(
-      left: coordinate.dx * size + 2,
-      top: coordinate.dy * size + 2,
-      width: size - 4,
-      height: size - 4,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: _tileColor(tile),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: .24)),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x44000000),
-              blurRadius: 5,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(_tileIcon(tile), color: Colors.white, size: size * .22),
-              const SizedBox(height: 2),
-              Text(
-                _tileLabel(tile),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: max(7, size * .105),
-                  height: .95,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _center() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF2B3568), Color(0xFF1A2145)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white12),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 12,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          const Icon(Icons.public, color: Color(0xFFFFD166), size: 38),
-          const SizedBox(height: 5),
-          const Text(
-            'CASILLA\nCAOS',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 19,
-              height: .9,
-              letterSpacing: 1.6,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            _roll == null
-                ? 'Compra. Cobra. Sabotea.'
-                : 'Dado: ' + _roll.toString(),
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _token(int index, double size) {
-    final item = _players[index];
-    final coordinate = _coords[item.position];
-    return AnimatedPositioned(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutBack,
-      left: coordinate.dx * size + (index % 2) * size * .22 + size * .17,
-      top: coordinate.dy * size + (index ~/ 2) * size * .22 + size * .17,
-      width: size * .34,
-      height: size * .42,
-      child: Column(
-        children: <Widget>[
-          Container(
-            width: size * .3,
-            height: size * .3,
-            decoration: BoxDecoration(
-              color: item.color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: const <BoxShadow>[
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Text(
-                (index + 1).toString(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ),
-          Container(
-            width: size * .25,
-            height: size * .06,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .32),
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-        ],
+        child: GameWidget(game: _boardGame),
       ),
     );
   }
@@ -1356,32 +1190,6 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
     final parts = id.split('_');
     final first = parts.first;
     return first[0].toUpperCase() + first.substring(1) + ' ' + parts.last;
-  }
-
-  String _tileLabel(TileDefinition tile) {
-    return switch (tile) {
-      StartTile() => 'INICIO',
-      BusinessTile(:final propertyId) => _propertyName(propertyId),
-      EventTile() => 'EVENTO',
-      MarketTile() => 'MERCADO',
-      TaxTile() => 'IMPUESTO',
-      BonusTile() => 'BONO',
-      SabotageTile() => 'SABOTAJE',
-      RestTile() => 'DESCANSO',
-    };
-  }
-
-  IconData _tileIcon(TileDefinition tile) {
-    return switch (tile) {
-      StartTile() => Icons.flag,
-      BusinessTile() => Icons.storefront,
-      EventTile() => Icons.auto_awesome,
-      MarketTile() => Icons.shopping_bag,
-      TaxTile() => Icons.receipt_long,
-      BonusTile() => Icons.card_giftcard,
-      SabotageTile() => Icons.flash_on,
-      RestTile() => Icons.coffee,
-    };
   }
 
   Color _tileColor(TileDefinition tile) {

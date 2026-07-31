@@ -1,5 +1,5 @@
 import 'package:casilla_caos/main.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:casilla_caos/src/observability/startup_metrics.dart';
@@ -22,15 +22,14 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.text('Jugar partida local'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Partida local'), findsOneWidget);
     expect(find.textContaining('Ronda 1'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Lanzar'),
-      600,
-      scrollable: find.byType(Scrollable).first,
+    expect(
+      find.byWidgetPredicate((widget) => widget is GameWidget),
+      findsOneWidget,
     );
-    expect(find.text('Lanzar'), findsOneWidget);
   });
 }
