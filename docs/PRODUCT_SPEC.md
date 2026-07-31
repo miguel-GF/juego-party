@@ -379,6 +379,28 @@ dispose()
 Debe existir un simulador sin renderizado que permita ejecutar partidas y
 validaciones automáticamente.
 
+### 7.5 Presentación de eventos para todos
+
+Cuando una actividad requiera la atención de todos los jugadores, no se debe
+mostrar como una tarjeta más debajo del tablero. La secuencia visible es:
+
+1. Interrumpir brevemente el flujo del turno sin borrar el estado de la
+   partida.
+2. Oscurecer el tablero y mostrar en el centro una tarjeta llamativa con la
+   etiqueta **EVENTO PARA TODOS**, el nombre del minijuego, un icono o imagen
+   representativa y una instrucción de una frase.
+3. Ejecutar una cuenta regresiva visible de tres segundos: 3, 2, 1.
+4. Reemplazar el área del tablero por la arena del minijuego. La arena ocupa
+   la pantalla disponible y no exige scroll vertical para jugar.
+5. Mantener el cronómetro, puntuación e instrucciones dentro de esa arena.
+6. Al terminar, mostrar el premio y devolver al jugador al tablero con una
+   transición corta y explícita.
+
+La primera beta implementa esta secuencia con una tarjeta e icono vectorial;
+los iconos podrán sustituirse por ilustraciones o sprites sin cambiar el
+contrato del evento. La cuenta regresiva no debe bloquear la carga de recursos:
+el próximo minijuego se precarga durante turnos anteriores.
+
 ## 8. Experiencia de inicio y política “jugar antes de configurar”
 
 ### 8.1 Primer arranque
@@ -414,7 +436,7 @@ Medidos en build release, nunca debug:
 | Reanudación desde segundo plano | <= 1.0 s | > 2.0 s |
 | Menú a práctica | <= 2.0 s | > 3.0 s |
 | Lobby listo a tablero | <= 3.0 s | > 5.0 s |
-| Tablero a minijuego precargado | <= 1.0 s | > 1.5 s |
+| Tablero a aviso/arena de minijuego precargado | <= 1.0 s | > 1.5 s |
 | Imágenes estables | 60 FPS | < 55 FPS sostenidos |
 | Descarga base Android | <= 80 MB | > 120 MB |
 | Memoria durante partida | <= 250 MB | > 350 MB |
@@ -1045,6 +1067,12 @@ renderizado 2D en Flame:
 - Cultura latinoamericana presente en lugares, objetos, humor y ambientación,
   sin depender de estereotipos.
 
+En la primera beta las fichas son placeholders circulares para validar reglas y
+legibilidad. La evolución prevista es reemplazarlas por personajes 2.5D con
+ancla de movimiento, sombra y estados de animación compartidos. El personaje
+debe conservar una silueta reconocible incluso con efectos y en pantallas
+pequeñas.
+
 El estilo principal **no será pixel art**. El pixel art se descarta para la beta
 porque reduce la legibilidad en teléfonos pequeños, complica la escala entre
 resoluciones y no aporta una diferenciación suficiente frente a juegos retro
@@ -1065,6 +1093,23 @@ Estas decisiones no bloquean el greybox:
 - Música y voz.
 - Modelo de monetización posterior.
 - Países del soft launch después de México.
+
+### 20.3 Personajes, skins y monetización posterior
+
+Las skins son una vía válida de ingresos **después** de demostrar diversión y
+retención; no forman parte del objetivo de la Fase 1 ni deben retrasar la
+prueba. El modelo previsto es cosmético:
+
+- Una skin cambia apariencia, colores, accesorios, animaciones o efectos, pero
+  nunca velocidad, probabilidad, dinero, alcance ni puntuación.
+- Propiedad y equipamiento se modelan por separado del jugador y de las reglas:
+  `characterId`, `skinId`, `skinVersion` y `ownedCosmetics`.
+- El servidor será la autoridad sobre propiedad y compras cuando exista juego
+  online; el cliente sólo presenta el recurso validado.
+- La tienda no se construye antes de la beta. Primero se valida que el loop
+  genere partidas terminadas y revancha sin incentivos de pago.
+- No se usarán ventajas de pago, cajas opacas ni ofertas que bloqueen el juego
+  base.
 
 Ninguna decisión estética debe copiar el tablero, nombres, personajes, símbolos
 o presentación distintiva de una marca existente.

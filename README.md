@@ -3,7 +3,9 @@
 Party game móvil multijugador. La implementación sigue la [especificación de
 producto](docs/PRODUCT_SPEC.md) y actualmente cuenta con una Fase 1 jugable
 en local: un greybox 2.5D con bots, negocios, sabotaje, mercado y un primer
-minijuego.
+minijuego. Los eventos para todos usan aviso central, cuenta regresiva y una
+arena sin scroll; los personajes y skins cosméticas quedan como evolución
+posterior al test de diversión.
 
 ## Estructura
 

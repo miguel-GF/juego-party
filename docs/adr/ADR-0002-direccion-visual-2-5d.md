@@ -23,6 +23,10 @@ escenario 3D real para la beta y el pixel art no será el estilo principal.
 
 - El tablero debe tener una cuadrícula lógica separada de su posición visual.
 - Toda ficha debe tener sombra y un color/símbolo redundante de identificación.
+- Una ficha circular de greybox puede evolucionar a personaje 2.5D sin cambiar
+  su ancla lógica, colisión ni máquina de estados.
+- Las skins futuras son recursos cosméticos separados del identificador del
+  jugador y no pueden modificar reglas, economía o puntuación.
 - No colocar información importante sólo en profundidad o color.
 - Usar atlas WebP y animaciones cortas; evitar fondos transparentes gigantes.
 - Los placeholders de Fase 1 se dibujan con primitives de Flame.
@@ -33,4 +37,5 @@ escenario 3D real para la beta y el pixel art no será el estilo principal.
 La Fase 1 puede comenzar inmediatamente con un tablero atractivo como
 greybox: casillas coloreadas, íconos, fichas circulares, movimiento interpolado,
 rebote al caer y partículas simples. El arte de personajes, edificios y
-minijuegos se decidirá después de validar el loop.
+minijuegos se decidirá después de validar el loop. La tienda y las skins sólo
+se activarán después de esa validación y permanecerán fuera de la beta local.

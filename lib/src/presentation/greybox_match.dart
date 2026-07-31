@@ -16,7 +16,16 @@ class GreyboxMatchPage extends StatefulWidget {
   State<GreyboxMatchPage> createState() => _GreyboxMatchPageState();
 }
 
-enum _Phase { roll, moving, property, market, sabotage, minigame, results }
+enum _Phase {
+  roll,
+  moving,
+  property,
+  market,
+  sabotage,
+  minigameIntro,
+  minigame,
+  results,
+}
 
 class _Player {
   _Player(this.id, this.name, this.color, this.human);
@@ -88,7 +97,9 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   String _message = 'Tu turno: lanza el dado.';
   bool _busy = false;
   Timer? _botTimer;
+  Timer? _eventTimer;
   Timer? _miniTimer;
+  int _eventSeconds = 3;
   int _miniSeconds = 12;
   int _miniScore = 0;
   int _nonce = 20;
@@ -100,6 +111,7 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   @override
   void dispose() {
     _botTimer?.cancel();
+    _eventTimer?.cancel();
     _miniTimer?.cancel();
     super.dispose();
   }
@@ -112,7 +124,13 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: Text(_phase == _Phase.results ? 'Resultado' : 'Partida local'),
+        title: Text(
+          _phase == _Phase.results
+              ? 'Resultado'
+              : _phase == _Phase.minigameIntro || _phase == _Phase.minigame
+              ? 'Evento especial'
+              : 'Partida local',
+        ),
         actions: <Widget>[
           IconButton(
             onPressed: () => Navigator.pop(context),
@@ -121,7 +139,11 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
         ],
       ),
       body: SafeArea(
-        child: _phase == _Phase.results ? _results(theme) : _match(theme),
+        child: _phase == _Phase.results
+            ? _results(theme)
+            : _phase == _Phase.minigameIntro || _phase == _Phase.minigame
+            ? _eventStage(theme)
+            : _match(theme),
       ),
     );
   }
@@ -174,8 +196,179 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
         const SizedBox(height: 10),
         _playersStrip(theme),
         const SizedBox(height: 10),
-        _phase == _Phase.minigame ? _minigame() : _actions(),
+        _actions(),
       ],
+    );
+  }
+
+  Widget _eventStage(ThemeData theme) {
+    final intro = _phase == _Phase.minigameIntro;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Column(
+        children: <Widget>[
+          _eventStatus(theme),
+          const SizedBox(height: 8),
+          Expanded(child: intro ? _eventIntro(theme) : _minigameArena(theme)),
+        ],
+      ),
+    );
+  }
+
+  Widget _eventStatus(ThemeData theme) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Ronda ' +
+                    _round.toString() +
+                    ' de ' +
+                    _config.rounds.toString(),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                _phase == _Phase.minigameIntro
+                    ? 'Todos juegan: preparen sus dedos.'
+                    : 'Evento activo: cada punto puede cambiar la partida.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFD166).withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFFFD166)),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.groups_rounded, color: Color(0xFFFFD166), size: 16),
+              SizedBox(width: 5),
+              Text(
+                'TODOS',
+                style: TextStyle(
+                  color: Color(0xFFFFD166),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _eventIntro(ThemeData theme) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final boardSide = min(constraints.maxWidth, constraints.maxHeight);
+        return Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            Center(
+              child: SizedBox(
+                width: boardSide,
+                height: boardSide,
+                child: _board(),
+              ),
+            ),
+            const Positioned.fill(child: ColoredBox(color: Color(0xB810152C))),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Card(
+                  color: const Color(0xF2252D57),
+                  elevation: 18,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(26),
+                    side: const BorderSide(
+                      color: Color(0x66FFD166),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFFD166),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.monetization_on_rounded,
+                            color: Color(0xFF8B5E00),
+                            size: 42,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'EVENTO PARA TODOS',
+                          style: TextStyle(
+                            color: Color(0xFFFFD166),
+                            fontSize: 11,
+                            letterSpacing: 1.4,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'CAZA MONEDAS',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        const Text(
+                          'Toca las monedas doradas y consigue el mejor premio.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _eventSeconds.toString(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 44,
+                            height: .95,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const Text(
+                          'PREPARATE',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -543,8 +736,9 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
     );
   }
 
-  Widget _minigame() {
+  Widget _minigameArena(ThemeData theme) {
     return Card(
+      margin: EdgeInsets.zero,
       color: const Color(0xFF252D57),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -552,6 +746,20 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFD166),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.monetization_on_rounded,
+                    color: Color(0xFF8B5E00),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
                     'Caza monedas',
@@ -573,53 +781,76 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
             ),
             const SizedBox(height: 3),
             const Text(
-              'Toca las monedas doradas. Tu puntuacion cambia el premio.',
+              'Toca las monedas doradas. Todos juegan al mismo tiempo.',
               style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: <Widget>[
-                for (var index = 0; index < 12; index++)
-                  GestureDetector(
-                    onTap: _targets.contains(index)
-                        ? () => _tapTarget(index)
-                        : null,
+            Expanded(
+              child: GridView.builder(
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 12,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.2,
+                ),
+                itemBuilder: (context, index) {
+                  final active = _targets.contains(index);
+                  return GestureDetector(
+                    onTap: active ? () => _tapTarget(index) : null,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 130),
                       decoration: BoxDecoration(
-                        color: _targets.contains(index)
+                        color: active
                             ? const Color(0xFFFFD166)
                             : Colors.white.withValues(alpha: .07),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: _targets.contains(index)
-                              ? Colors.white
-                              : Colors.white10,
+                          color: active ? Colors.white : Colors.white10,
                         ),
+                        boxShadow: active
+                            ? const <BoxShadow>[
+                                BoxShadow(
+                                  color: Color(0x66FFD166),
+                                  blurRadius: 10,
+                                  spreadRadius: 1,
+                                ),
+                              ]
+                            : null,
                       ),
-                      child: _targets.contains(index)
+                      child: active
                           ? const Icon(
                               Icons.monetization_on,
                               color: Color(0xFF8B5E00),
-                              size: 28,
+                              size: 30,
                             )
                           : const SizedBox.shrink(),
                     ),
-                  ),
-              ],
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 10),
-            Text(
-              'Puntos: ' + _miniScore.toString(),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    'Puntos: ' + _miniScore.toString(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Premio max. 16',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
             ),
             TextButton(
               onPressed: _finishMinigame,
@@ -918,7 +1149,26 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   }
 
   void _startMinigame() {
+    _eventTimer?.cancel();
     _miniTimer?.cancel();
+    _eventSeconds = 3;
+    _phase = _Phase.minigameIntro;
+    _message = 'Evento para todos: preparense.';
+    setState(() {});
+    _eventTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _phase != _Phase.minigameIntro) {
+        timer.cancel();
+      } else if (_eventSeconds <= 1) {
+        timer.cancel();
+        _beginMinigame();
+      } else {
+        setState(() => _eventSeconds--);
+      }
+    });
+  }
+
+  void _beginMinigame() {
+    if (!mounted || _phase != _Phase.minigameIntro) return;
     _miniSeconds = 12;
     _miniScore = 0;
     _nonce = 20;
@@ -978,6 +1228,7 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
   }
 
   void _showResults() {
+    _eventTimer?.cancel();
     _miniTimer?.cancel();
     _phase = _Phase.results;
     setState(() {});
@@ -985,6 +1236,7 @@ class _GreyboxMatchPageState extends State<GreyboxMatchPage> {
 
   void _restart() {
     _botTimer?.cancel();
+    _eventTimer?.cancel();
     _miniTimer?.cancel();
     setState(() {
       for (final item in _players) {
