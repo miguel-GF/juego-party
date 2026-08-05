@@ -14,6 +14,34 @@ enum BoardVisualMarker {
   rest,
 }
 
+/// Controls how much of the board is visible during a turn.
+///
+/// [overview] preserves the original fixed composition. [dynamic] follows the
+/// active character and changes its framing according to [BoardCameraStage].
+enum BoardCameraMode { overview, dynamic }
+
+enum BoardCameraStage { turn, moving, resolving }
+
+enum BoardAvatarReaction { idle, happy, upset, shocked, protected }
+
+enum BoardSceneEffectKind { none, coins, impact, shield, celebration }
+
+class BoardSceneEffect {
+  const BoardSceneEffect({
+    required this.sequence,
+    required this.kind,
+    this.sourcePlayerId,
+    this.targetPlayerId,
+    this.amount,
+  });
+
+  final int sequence;
+  final BoardSceneEffectKind kind;
+  final String? sourcePlayerId;
+  final String? targetPlayerId;
+  final int? amount;
+}
+
 class BoardVisualTile {
   const BoardVisualTile({
     required this.gridPosition,
@@ -32,22 +60,36 @@ class BoardVisualPlayer {
     required this.position,
     required this.color,
     this.seat = 0,
+    this.characterId = 'spark',
     this.skinId = 'default',
+    this.reaction = BoardAvatarReaction.idle,
   });
 
   final String id;
   final int position;
   final ui.Color color;
   final int seat;
+  final String characterId;
   final String skinId;
+  final BoardAvatarReaction reaction;
 }
 
 class BoardVisualSnapshot {
-  BoardVisualSnapshot({required List<BoardVisualPlayer> players, this.roll})
-    : players = List<BoardVisualPlayer>.unmodifiable(players);
+  BoardVisualSnapshot({
+    required List<BoardVisualPlayer> players,
+    this.roll,
+    this.activePlayerId,
+    this.cameraMode = BoardCameraMode.overview,
+    this.cameraStage = BoardCameraStage.turn,
+    this.effect,
+  }) : players = List<BoardVisualPlayer>.unmodifiable(players);
 
   final List<BoardVisualPlayer> players;
   final int? roll;
+  final String? activePlayerId;
+  final BoardCameraMode cameraMode;
+  final BoardCameraStage cameraStage;
+  final BoardSceneEffect? effect;
 }
 
 class BoardVisualConfig {

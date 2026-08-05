@@ -26,6 +26,10 @@ class BoardSceneRenderer {
   final Map<String, _TokenMotion> _motions = <String, _TokenMotion>{};
   BoardVisualSnapshot _snapshot = BoardVisualSnapshot(players: const []);
   double _elapsed = 0;
+  ui.Offset _cameraCenter = ui.Offset.zero;
+  double _cameraZoom = 1;
+  int _effectSequence = -1;
+  double _effectElapsed = 10;
 
   void updateSnapshot(BoardVisualSnapshot snapshot) {
     for (final player in snapshot.players) {
@@ -43,14 +47,21 @@ class BoardSceneRenderer {
     _motions.removeWhere(
       (id, _) => !snapshot.players.any((player) => player.id == id),
     );
+    final effect = snapshot.effect;
+    if (effect != null && effect.sequence != _effectSequence) {
+      _effectSequence = effect.sequence;
+      _effectElapsed = 0;
+    }
     _snapshot = snapshot;
   }
 
   void update(double dt) {
     _elapsed += dt;
+    _effectElapsed += dt;
     for (final motion in _motions.values) {
       motion.progress = math.min(1, motion.progress + dt / .24);
     }
+    _updateCamera(dt);
   }
 
   void render(ui.Canvas canvas, ui.Size size) {
@@ -63,9 +74,29 @@ class BoardSceneRenderer {
     final scale = math.min(size.width, size.height) / config.scaleBaseline;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(scale, scale);
+    canvas.scale(scale * _cameraZoom, scale * _cameraZoom);
+    canvas.translate(-_cameraCenter.dx, -_cameraCenter.dy);
     _renderDiorama(canvas);
     canvas.restore();
+  }
+
+  void _updateCamera(double dt) {
+    var targetCenter = ui.Offset.zero;
+    var targetZoom = 1.0;
+    final active = _activePlayer;
+    if (_snapshot.cameraMode == BoardCameraMode.dynamic && active != null) {
+      final position = _visualPosition(active) + _laneOffset(active.seat);
+      // Looking slightly above the tile keeps the character's face centered.
+      targetCenter = position + const ui.Offset(0, -12);
+      targetZoom = switch (_snapshot.cameraStage) {
+        BoardCameraStage.turn => 1.32,
+        BoardCameraStage.moving => 1.58,
+        BoardCameraStage.resolving => 1.46,
+      };
+    }
+    final blend = 1 - math.exp(-dt * 5.5);
+    _cameraCenter = ui.Offset.lerp(_cameraCenter, targetCenter, blend)!;
+    _cameraZoom += (targetZoom - _cameraZoom) * blend;
   }
 
   void _renderDiorama(ui.Canvas canvas) {
@@ -128,19 +159,183 @@ class BoardSceneRenderer {
     _drawCenterPodium(canvas);
 
     final players = <BoardVisualPlayer>[..._snapshot.players]
-      ..sort((a, b) => _visualPosition(a).dy.compareTo(_visualPosition(b).dy));
+      ..sort((a, b) {
+        if (a.id == _snapshot.activePlayerId) return 1;
+        if (b.id == _snapshot.activePlayerId) return -1;
+        return _visualPosition(a).dy.compareTo(_visualPosition(b).dy);
+      });
     for (final player in players) {
       final motion = _motions[player.id];
       if (motion == null) continue;
+      final position = _visualPosition(player) + _laneOffset(player.seat);
+      if (player.id == _snapshot.activePlayerId) {
+        _drawActivePlayerHalo(canvas, position, player.color);
+      }
       _characterRenderer.render(
         canvas,
-        position: _visualPosition(player) + _laneOffset(player.seat),
+        position: position,
         color: player.color,
+        characterId: player.characterId,
         skinId: player.skinId,
+        reaction: player.reaction,
         elapsed: _elapsed + _stablePhase(player.id),
         jumpProgress: motion.progress,
+        isActive: player.id == _snapshot.activePlayerId,
       );
     }
+    _drawSceneEffect(canvas);
+  }
+
+  void _drawSceneEffect(ui.Canvas canvas) {
+    final effect = _snapshot.effect;
+    if (effect == null || _effectElapsed > 1.45) return;
+    if (effect.kind == BoardSceneEffectKind.none) return;
+    if (effect.kind == BoardSceneEffectKind.shield) {
+      final target = _playerPosition(effect.targetPlayerId);
+      if (target == null) return;
+      final progress = (_effectElapsed / 1.2).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        target + const ui.Offset(0, -9),
+        20 + progress * 15,
+        ui.Paint()
+          ..color = const ui.Color(
+            0xFF7CFFEA,
+          ).withValues(alpha: (1 - progress) * .85)
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      return;
+    }
+
+    final source =
+        _playerPosition(effect.sourcePlayerId) ?? const ui.Offset(0, -4);
+    final target =
+        _playerPosition(effect.targetPlayerId) ?? const ui.Offset(0, -4);
+    if (effect.kind == BoardSceneEffectKind.impact) {
+      _drawImpact(canvas, target);
+      return;
+    }
+    if (effect.kind == BoardSceneEffectKind.celebration) {
+      _drawCelebration(canvas, target);
+      return;
+    }
+
+    for (var index = 0; index < 8; index++) {
+      final raw = (_effectElapsed - index * .055) / .72;
+      if (raw <= 0 || raw >= 1) continue;
+      final progress = Curves.easeInOutCubic.transform(raw);
+      final line = ui.Offset.lerp(source, target, progress)!;
+      final arc = math.sin(progress * math.pi) * (20 + index % 3 * 4);
+      final wobble = math.sin(progress * math.pi * 3 + index) * 4;
+      final position = line + ui.Offset(wobble, -arc - 15);
+      final alpha = math.sin(raw * math.pi).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        position,
+        4.5,
+        ui.Paint()..color = const ui.Color(0xFFFFD166).withValues(alpha: alpha),
+      );
+      canvas.drawCircle(
+        position + const ui.Offset(-1.3, -1.3),
+        1.2,
+        ui.Paint()
+          ..color = const ui.Color(0xFFFFFFFF).withValues(alpha: alpha * .8),
+      );
+    }
+  }
+
+  ui.Offset? _playerPosition(String? id) {
+    if (id == null) return null;
+    for (final player in _snapshot.players) {
+      if (player.id == id && _motions.containsKey(player.id)) {
+        return _visualPosition(player) + _laneOffset(player.seat);
+      }
+    }
+    return null;
+  }
+
+  void _drawImpact(ui.Canvas canvas, ui.Offset target) {
+    final progress = (_effectElapsed / .75).clamp(0.0, 1.0);
+    final paint = ui.Paint()
+      ..color = const ui.Color(
+        0xFFFF6B5E,
+      ).withValues(alpha: (1 - progress) * .9)
+      ..strokeWidth = 3;
+    for (var index = 0; index < 8; index++) {
+      final angle = index * math.pi / 4;
+      final inner = 13 + progress * 8;
+      final outer = 22 + progress * 23;
+      canvas.drawLine(
+        target +
+            ui.Offset(math.cos(angle) * inner, math.sin(angle) * inner - 8),
+        target +
+            ui.Offset(math.cos(angle) * outer, math.sin(angle) * outer - 8),
+        paint,
+      );
+    }
+  }
+
+  void _drawCelebration(ui.Canvas canvas, ui.Offset target) {
+    final progress = (_effectElapsed / 1.2).clamp(0.0, 1.0);
+    const colors = <ui.Color>[
+      ui.Color(0xFFFFD166),
+      ui.Color(0xFF7CFFEA),
+      ui.Color(0xFFFF5E7A),
+      ui.Color(0xFF8B5CF6),
+    ];
+    for (var index = 0; index < 14; index++) {
+      final angle = index * math.pi * 2 / 14;
+      final distance = 12 + progress * (30 + index % 4 * 5);
+      final position =
+          target +
+          ui.Offset(
+            math.cos(angle) * distance,
+            math.sin(angle) * distance - 18 + progress * progress * 20,
+          );
+      canvas.drawCircle(
+        position,
+        2.5,
+        ui.Paint()
+          ..color = colors[index % colors.length].withValues(
+            alpha: 1 - progress,
+          ),
+      );
+    }
+  }
+
+  BoardVisualPlayer? get _activePlayer {
+    for (final player in _snapshot.players) {
+      if (player.id == _snapshot.activePlayerId) return player;
+    }
+    return null;
+  }
+
+  void _drawActivePlayerHalo(
+    ui.Canvas canvas,
+    ui.Offset position,
+    ui.Color color,
+  ) {
+    final pulse = .82 + math.sin(_elapsed * 4) * .12;
+    canvas.drawOval(
+      ui.Rect.fromCenter(
+        center: position + const ui.Offset(0, 9),
+        width: 40 + pulse * 5,
+        height: 16 + pulse * 2,
+      ),
+      ui.Paint()
+        ..color = color.withValues(alpha: .22)
+        ..style = ui.PaintingStyle.fill,
+    );
+    canvas.drawOval(
+      ui.Rect.fromCenter(
+        center: position + const ui.Offset(0, 9),
+        width: 37,
+        height: 14,
+      ),
+      ui.Paint()
+        ..color = color.withValues(alpha: pulse)
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 2.2,
+    );
   }
 
   void _drawCenterPodium(ui.Canvas canvas) {

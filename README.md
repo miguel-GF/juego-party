@@ -2,8 +2,9 @@
 
 Party game móvil multijugador. La implementación sigue la [especificación de
 producto](docs/PRODUCT_SPEC.md) y actualmente cuenta con una Fase 1 jugable
-en local: un tablero 2.5D renderizado con Flame, bots, negocios, sabotaje, mercado y un primer
-minijuego. Los eventos para todos usan aviso central, cuenta regresiva y una
+en local: un tablero 2.5D renderizado con Flame, bots, negocios, sabotaje,
+mercado y tres minijuegos. Los eventos para todos usan aviso central, cuenta
+regresiva y una
 arena sin scroll; los personajes y skins cosméticas quedan como evolución
 posterior al test de diversión.
 
