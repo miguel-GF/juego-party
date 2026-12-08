@@ -34,9 +34,6 @@ void main() {
     for (var frame = 0; frame < 8; frame++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    final buyButton = find.byKey(const ValueKey<String>('property-buy'));
-    await tester.ensureVisible(buyButton);
-    await tester.tap(buyButton);
     await tester.pump(const Duration(milliseconds: 180));
     await tester.ensureVisible(
       find.byKey(const ValueKey<String>('board-stage')),

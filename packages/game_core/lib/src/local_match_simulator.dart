@@ -42,12 +42,12 @@ class LocalMatchSimulator implements MatchSimulator {
           id: 'player-${index + 1}',
           displayName: 'Jugador ${index + 1}',
           isBot: true,
-          cash: this.config.initialCash,
+          tickets: this.config.initialTickets,
         ),
     ];
-    _properties = <String, _MutableProperty>{
-      for (final property in this.config.properties)
-        property.id: _MutableProperty(definition: property),
+    _attractions = <String, _MutableAttraction>{
+      for (final attraction in this.config.attractions)
+        attraction.id: _MutableAttraction(definition: attraction),
     };
     for (final player in _players) {
       _strategies.putIfAbsent(player.id, () => BalancedBotStrategy(_random));
@@ -60,11 +60,12 @@ class LocalMatchSimulator implements MatchSimulator {
   final Map<String, PlayerStrategy> _strategies;
   final List<GameEvent> _events = <GameEvent>[];
   late final List<_MutablePlayer> _players;
-  late final Map<String, _MutableProperty> _properties;
+  late final Map<String, _MutableAttraction> _attractions;
 
   MatchStatus _status = MatchStatus.lobby;
   int _roundNumber = 0;
   int _turnNumber = 0;
+  int _conflictEvents = 0;
   String? _activePlayerId;
   MatchResult? _result;
 
@@ -83,40 +84,54 @@ class LocalMatchSimulator implements MatchSimulator {
 
     for (var round = 1; round <= config.rounds; round++) {
       _roundNumber = round;
-      final order = _rotatedOrder(round);
-      for (final player in order) {
+      for (final player in _players) {
         _runTurn(player);
       }
       _addEvent('ROUND_COMPLETED', <String, Object?>{'roundNumber': round});
-      if (round % 2 == 0) _runMinigame(round);
+      _runMinigame(round);
     }
 
     _completeMatch();
     return snapshot;
   }
 
-  List<_MutablePlayer> _rotatedOrder(int round) {
-    final rotation = (round - 1) % _players.length;
-    return <_MutablePlayer>[
-      for (var index = 0; index < _players.length; index++)
-        _players[(index + rotation) % _players.length],
-    ];
-  }
-
   void _runTurn(_MutablePlayer player) {
     _activePlayerId = player.id;
     _turnNumber++;
-    final roll = _random.nextInt(6) + 1;
+    final strategy = _strategies[player.id]!;
+    var roll = _random.nextInt(6) + 1;
+    final routeOffer = RouteOffer(
+      player: _playerView(player),
+      cost: config.shortcutCost,
+      distance: config.shortcutDistance,
+    );
+    final shortcut =
+        strategy.useShortcut(routeOffer) &&
+        player.tickets >= config.shortcutCost;
+    if (shortcut) {
+      player.tickets -= config.shortcutCost;
+      roll += config.shortcutDistance;
+      _addEvent('SHORTCUT_USED', <String, Object?>{
+        'playerId': player.id,
+        'cost': config.shortcutCost,
+        'distance': config.shortcutDistance,
+      });
+    }
     _addEvent('DICE_ROLLED', <String, Object?>{
       'playerId': player.id,
       'value': roll,
+      'shortcut': shortcut,
       'turnNumber': _turnNumber,
     });
 
     final oldPosition = player.position;
     player.position = (player.position + roll) % config.boardSize;
     if (oldPosition + roll >= config.boardSize) {
-      player.cash += config.startBonus;
+      player.tickets += config.startBonusTickets;
+      _addEvent('START_BONUS_GRANTED', <String, Object?>{
+        'playerId': player.id,
+        'amount': config.startBonusTickets,
+      });
     }
     _addEvent('PLAYER_MOVED', <String, Object?>{
       'playerId': player.id,
@@ -124,8 +139,7 @@ class LocalMatchSimulator implements MatchSimulator {
       'to': player.position,
     });
 
-    final tile = config.board[player.position];
-    _resolveTile(player, tile);
+    _resolveTile(player, config.board[player.position]);
     _addEvent('TURN_END', <String, Object?>{
       'playerId': player.id,
       'turnNumber': _turnNumber,
@@ -140,212 +154,151 @@ class LocalMatchSimulator implements MatchSimulator {
     switch (tile) {
       case StartTile():
         break;
-      case BusinessTile(:final propertyId):
-        _resolveBusiness(player, propertyId);
+      case AttractionTile(:final attractionId):
+        _resolveAttraction(player, attractionId);
       case EventTile():
         _resolveEvent(player);
-      case MarketTile():
-        _resolveMarket(player);
-      case TaxTile():
-        _settleDebt(player, config.taxAmount, reason: 'TAX_PAID');
-      case BonusTile():
-        player.cash += config.bonusAmount;
-        _addEvent('BONUS_GRANTED', <String, Object?>{
+      case TicketTile(:final amount):
+        player.tickets += amount;
+        _addEvent('TICKETS_GRANTED', <String, Object?>{
           'playerId': player.id,
-          'amount': config.bonusAmount,
+          'amount': amount,
+          'reason': 'TICKET_KIOSK',
         });
-      case SabotageTile():
-        _resolveSabotage(player, config.sabotageAmount);
+      case PhotoTile(:final points):
+        player.memoryPoints += points;
+        _addEvent('PHOTO_CAPTURED', <String, Object?>{
+          'playerId': player.id,
+          'points': points,
+        });
+      case FestivalTile():
+        player.tickets++;
+        _addEvent('FESTIVAL_JOINED', <String, Object?>{
+          'playerId': player.id,
+          'tickets': 1,
+        });
       case RestTile():
-        break;
-    }
-  }
-
-  void _resolveBusiness(_MutablePlayer player, String propertyId) {
-    final property = _properties[propertyId]!;
-    if (property.ownerPlayerId == null) {
-      final offer = PropertyOffer(
-        player: _playerView(player),
-        propertyId: propertyId,
-        price: property.definition.price,
-        canAfford: player.cash >= property.definition.price,
-        completesDistrict: _completesDistrict(player, propertyId),
-      );
-      _addEvent('PROPERTY_OFFERED', <String, Object?>{
-        'playerId': player.id,
-        'propertyId': propertyId,
-      });
-      final strategy = _strategies[player.id]!;
-      if (strategy.chooseProperty(offer) == PropertyDecision.buy &&
-          offer.canAfford) {
-        player.cash -= property.definition.price;
-        property.ownerPlayerId = player.id;
-        property.acquiredTurn = _turnNumber;
-        player.propertyIds.add(propertyId);
-        _addEvent('PROPERTY_PURCHASED', <String, Object?>{
+        player.tickets++;
+        _addEvent('REST_BONUS', <String, Object?>{
           'playerId': player.id,
-          'propertyId': propertyId,
-          'price': property.definition.price,
+          'tickets': 1,
         });
-      }
-      return;
-    }
-
-    if (property.ownerPlayerId != player.id) {
-      final owner = _player(property.ownerPlayerId!);
-      final rent = _rentFor(property);
-      final paid = _settleDebt(
-        player,
-        rent,
-        creditor: owner,
-        reason: 'RENT_PAID',
-      );
-      _addEvent('RENT_PAID', <String, Object?>{
-        'payerId': player.id,
-        'ownerId': owner.id,
-        'amount': paid,
-        'requestedAmount': rent,
-      });
     }
   }
 
-  int _rentFor(_MutableProperty property) {
-    final owner = _player(property.ownerPlayerId!);
-    final ownsDistrict = _properties.values
-        .where(
-          (candidate) =>
-              candidate.definition.districtId == property.definition.districtId,
-        )
-        .every((candidate) => candidate.ownerPlayerId == owner.id);
-    return ownsDistrict
-        ? ((property.definition.baseRent * 3) + 1) ~/ 2
-        : property.definition.baseRent;
+  void _resolveAttraction(_MutablePlayer player, String attractionId) {
+    final attraction = _attractions[attractionId]!;
+    if (player.visitedAttractionIds.add(attractionId)) {
+      player.memoryPoints += config.attractionVisitPoints;
+      final firstVisit = attraction.firstVisitorPlayerId == null;
+      if (firstVisit) {
+        attraction.firstVisitorPlayerId = player.id;
+        player.tickets += config.firstVisitorTickets;
+      }
+      final completed = _completedDistricts(
+        player,
+      ).contains(attraction.definition.districtId);
+      if (completed) player.memoryPoints += config.districtCompletionPoints;
+      _addEvent('ATTRACTION_VISITED', <String, Object?>{
+        'playerId': player.id,
+        'attractionId': attractionId,
+        'firstVisitor': firstVisit,
+        'memoryPoints':
+            config.attractionVisitPoints +
+            (completed ? config.districtCompletionPoints : 0),
+      });
+    } else {
+      player.tickets += config.repeatVisitTickets;
+      _addEvent('ATTRACTION_REVISITED', <String, Object?>{
+        'playerId': player.id,
+        'attractionId': attractionId,
+        'tickets': config.repeatVisitTickets,
+      });
+    }
   }
 
   void _resolveEvent(_MutablePlayer player) {
-    final event = switch (_random.nextInt(4)) {
-      0 => ('GOOD_TIP', 8),
-      1 => ('UNEXPECTED_EXPENSE', -6),
-      2 => ('BUSINESS_CLOSED', 3),
-      _ => ('SURPRISE_INSPECTION', -5),
+    final eventId = switch (_random.nextInt(5)) {
+      0 => 'GOOD_WEATHER',
+      1 => 'RECOVERY_ROUTE',
+      2 => 'PHOTO_OPPORTUNITY',
+      3 => 'FESTIVAL_PASS',
+      _ => 'STRATEGIC_SABOTAGE',
     };
-    if (event.$2 >= 0) {
-      player.cash += event.$2;
-    } else {
-      _settleDebt(player, -event.$2, reason: 'EVENT_PAID');
+    if (eventId == 'STRATEGIC_SABOTAGE' &&
+        _conflictEvents < config.maxConflictEvents) {
+      final targets = _eventTargets(player);
+      final selected = _strategies[player.id]!.chooseEventTarget(
+        EventOffer(
+          actor: _playerView(player),
+          eventId: eventId,
+          targets: targets,
+        ),
+      );
+      final targetId =
+          selected != null &&
+              targets.any((target) => target.playerId == selected)
+          ? selected
+          : _defaultEventTarget(targets)?.playerId;
+      if (targetId != null) {
+        final target = _player(targetId);
+        final stolen = _min(2, target.tickets);
+        target.tickets -= stolen;
+        player.tickets += stolen;
+        _conflictEvents++;
+        _addEvent('STRATEGIC_SABOTAGE', <String, Object?>{
+          'actorId': player.id,
+          'targetId': target.id,
+          'amount': stolen,
+          'count': _conflictEvents,
+        });
+        return;
+      }
     }
+
+    final recovery = _isLast(player);
+    final resolvedId = recovery ? 'RECOVERY_ROUTE' : eventId;
+    final tickets = switch (resolvedId) {
+      'GOOD_WEATHER' => 2,
+      'RECOVERY_ROUTE' => 2,
+      'FESTIVAL_PASS' => 1,
+      _ => 0,
+    };
+    if (resolvedId == 'PHOTO_OPPORTUNITY') player.memoryPoints++;
+    player.tickets += tickets;
     _addEvent('EVENT_RESOLVED', <String, Object?>{
       'playerId': player.id,
-      'eventId': event.$1,
-      'amount': event.$2,
+      'eventId': resolvedId,
+      'tickets': tickets,
+      'memoryPoints': resolvedId == 'PHOTO_OPPORTUNITY' ? 1 : 0,
+      'recovery': recovery,
     });
   }
 
-  void _resolveMarket(_MutablePlayer player) {
-    final decision = _strategies[player.id]!.chooseMarket(
-      MarketOffer(player: _playerView(player)),
-    );
-    if (decision == MarketDecision.coins) {
-      player.cash += 5;
-    } else {
-      player.protectedUntilRound = _roundNumber + 1;
-    }
-    _addEvent('MARKET_RESOLVED', <String, Object?>{
-      'playerId': player.id,
-      'decision': decision.name,
-    });
-  }
-
-  void _resolveSabotage(_MutablePlayer actor, int amount) {
-    final targets = _players
-        .where(
-          (player) =>
-              player.id != actor.id && player.id != actor.lastSabotageTargetId,
-        )
-        .map(
-          (player) => SabotageTarget(
+  List<EventTarget> _eventTargets(_MutablePlayer actor) {
+    return <EventTarget>[
+      for (final player in _players)
+        if (player.id != actor.id)
+          EventTarget(
             playerId: player.id,
-            cash: player.cash,
-            netWorth: _netWorth(player),
+            tickets: player.tickets,
+            totalScore: _totalScore(player),
           ),
-        )
-        .toList();
-    final chosen = _strategies[actor.id]!.chooseSabotageTarget(
-      SabotageOffer(actor: _playerView(actor), targets: targets),
-    );
-    final targetId =
-        chosen != null && targets.any((target) => target.playerId == chosen)
-        ? chosen
-        : _defaultSabotageTarget(targets)?.playerId;
-    if (targetId == null) return;
-
-    final target = _player(targetId);
-    final stolen =
-        target.protectedUntilRound != null &&
-            target.protectedUntilRound! >= _roundNumber
-        ? 0
-        : _min(amount, target.cash);
-    target.cash -= stolen;
-    actor.cash += stolen;
-    actor.lastSabotageTargetId = target.id;
-    _addEvent('SABOTAGE_RESOLVED', <String, Object?>{
-      'actorId': actor.id,
-      'targetId': target.id,
-      'amount': stolen,
-    });
+    ];
   }
 
-  SabotageTarget? _defaultSabotageTarget(List<SabotageTarget> targets) {
+  EventTarget? _defaultEventTarget(List<EventTarget> targets) {
     if (targets.isEmpty) return null;
     final ordered = [...targets]
       ..sort((a, b) {
-        final result = b.netWorth.compareTo(a.netWorth);
-        return result == 0 ? a.playerId.compareTo(b.playerId) : result;
+        final score = b.totalScore.compareTo(a.totalScore);
+        return score == 0 ? a.playerId.compareTo(b.playerId) : score;
       });
     return ordered.first;
   }
 
-  int _settleDebt(
-    _MutablePlayer debtor,
-    int amount, {
-    _MutablePlayer? creditor,
-    required String reason,
-  }) {
-    if (amount <= 0) return 0;
-    final paid = _min(debtor.cash, amount);
-    debtor.cash -= paid;
-    if (creditor != null) creditor.cash += paid;
-    var remaining = amount - paid;
-    if (remaining > 0 && debtor.propertyIds.isNotEmpty) {
-      final properties =
-          debtor.propertyIds.map((id) => _properties[id]!).toList()
-            ..sort((a, b) {
-              final price = a.definition.price.compareTo(b.definition.price);
-              if (price != 0) return price;
-              final acquired = (a.acquiredTurn ?? 0).compareTo(
-                b.acquiredTurn ?? 0,
-              );
-              return acquired == 0
-                  ? a.definition.id.compareTo(b.definition.id)
-                  : acquired;
-            });
-      for (final property in properties) {
-        if (remaining <= 0) break;
-        remaining -= property.definition.price;
-        property.ownerPlayerId = null;
-        debtor.propertyIds.remove(property.definition.id);
-        _addEvent('PROPERTY_REPOSSESSED', <String, Object?>{
-          'playerId': debtor.id,
-          'propertyId': property.definition.id,
-          'reason': reason,
-        });
-      }
-    }
-    return paid;
-  }
-
   void _runMinigame(int round) {
-    final minigameId = 'MG-0${(round ~/ 2)}';
+    final minigameId = 'MG-0${((round - 1) % 3) + 1}';
     _addEvent('MINIGAME_SELECTED', <String, Object?>{
       'roundNumber': round,
       'minigameId': minigameId,
@@ -368,19 +321,17 @@ class LocalMatchSimulator implements MatchSimulator {
         final score = scores[b.id]!.compareTo(scores[a.id]!);
         return score == 0 ? a.id.compareTo(b.id) : score;
       });
-    const prizes = <int>[16, 11, 7, 4];
     for (var index = 0; index < ranked.length; index++) {
       final player = ranked[index];
-      final prize = prizes[index];
-      player.cash += prize;
-      player.minigamePlacementPoints += ranked.length - index;
+      final placementPoints = ranked.length - index;
+      player.minigamePlacementPoints += placementPoints;
       _addEvent('MINIGAME_RANKED', <String, Object?>{
         'roundNumber': round,
         'minigameId': minigameId,
         'playerId': player.id,
         'score': scores[player.id],
         'placement': index + 1,
-        'prize': prize,
+        'points': placementPoints,
       });
     }
   }
@@ -388,23 +339,24 @@ class LocalMatchSimulator implements MatchSimulator {
   void _completeMatch() {
     final ranked = [..._players]
       ..sort((a, b) {
-        final netWorth = _netWorth(b).compareTo(_netWorth(a));
-        if (netWorth != 0) return netWorth;
+        final score = _totalScore(b).compareTo(_totalScore(a));
+        if (score != 0) return score;
         final placement = b.minigamePlacementPoints.compareTo(
           a.minigamePlacementPoints,
         );
         if (placement != 0) return placement;
-        final cash = b.cash.compareTo(a.cash);
-        return cash == 0 ? a.id.compareTo(b.id) : cash;
+        final tickets = b.tickets.compareTo(a.tickets);
+        return tickets == 0 ? a.id.compareTo(b.id) : tickets;
       });
     _result = MatchResult(<PlayerStanding>[
       for (var index = 0; index < ranked.length; index++)
         PlayerStanding(
           playerId: ranked[index].id,
           rank: index + 1,
-          netWorth: _netWorth(ranked[index]),
-          cash: ranked[index].cash,
+          totalScore: _totalScore(ranked[index]),
+          memoryPoints: ranked[index].memoryPoints,
           minigamePlacementPoints: ranked[index].minigamePlacementPoints,
+          tickets: ranked[index].tickets,
         ),
     ]);
     _activePlayerId = null;
@@ -414,72 +366,62 @@ class LocalMatchSimulator implements MatchSimulator {
     });
   }
 
-  bool _completesDistrict(_MutablePlayer player, String propertyId) {
-    final property = _properties[propertyId]!;
-    final districtProperties = _properties.values.where(
-      (candidate) =>
-          candidate.definition.districtId == property.definition.districtId,
-    );
-    return districtProperties.every(
-      (candidate) =>
-          candidate.ownerPlayerId == player.id ||
-          candidate.definition.id == propertyId,
-    );
-  }
-
   PlayerView _playerView(_MutablePlayer player) {
     return PlayerView(
       playerId: player.id,
-      cash: player.cash,
-      netWorth: _netWorth(player),
+      tickets: player.tickets,
+      totalScore: _totalScore(player),
+      memoryPoints: player.memoryPoints,
       isLeader: _isLeader(player),
-      propertyIds: player.propertyIds,
+      visitedAttractionIds: player.visitedAttractionIds.toList(),
       completedDistricts: _completedDistricts(player),
     );
   }
 
   bool _isLeader(_MutablePlayer player) {
-    final max = _players.map(_netWorth).reduce(_max);
-    return _netWorth(player) == max;
+    final maxScore = _players.map(_totalScore).reduce(_max);
+    return _totalScore(player) == maxScore;
+  }
+
+  bool _isLast(_MutablePlayer player) {
+    final minScore = _players.map(_totalScore).reduce(_min);
+    return _totalScore(player) == minScore;
   }
 
   List<String> _completedDistricts(_MutablePlayer player) {
-    final districts = _properties.values
-        .map((property) => property.definition.districtId)
+    final districts = _attractions.values
+        .map((attraction) => attraction.definition.districtId)
         .toSet();
     return districts
         .where(
-          (district) => _properties.values
-              .where((property) => property.definition.districtId == district)
-              .every((property) => property.ownerPlayerId == player.id),
+          (district) => _attractions.values
+              .where(
+                (attraction) => attraction.definition.districtId == district,
+              )
+              .every(
+                (attraction) => player.visitedAttractionIds.contains(
+                  attraction.definition.id,
+                ),
+              ),
         )
         .toList()
       ..sort();
   }
 
-  int _netWorth(_MutablePlayer player) {
-    final propertyValue = player.propertyIds.fold<int>(
-      0,
-      (sum, propertyId) => sum + _properties[propertyId]!.definition.price,
-    );
-    return player.cash +
-        propertyValue +
-        (_completedDistricts(player).length * 10);
-  }
+  int _totalScore(_MutablePlayer player) =>
+      player.memoryPoints + player.minigamePlacementPoints;
 
   _MutablePlayer _player(String id) =>
       _players.firstWhere((player) => player.id == id);
 
   MatchSnapshot _snapshot() {
-    final properties = <PropertySnapshot>[
-      for (final property in _properties.values)
-        PropertySnapshot(
-          id: property.definition.id,
-          districtId: property.definition.districtId,
-          price: property.definition.price,
-          baseRent: property.definition.baseRent,
-          ownerPlayerId: property.ownerPlayerId,
-          acquiredTurn: property.acquiredTurn,
+    final attractions = <AttractionSnapshot>[
+      for (final attraction in _attractions.values)
+        AttractionSnapshot(
+          id: attraction.definition.id,
+          districtId: attraction.definition.districtId,
+          name: attraction.definition.name,
+          firstVisitorPlayerId: attraction.firstVisitorPlayerId,
         ),
     ];
     return MatchSnapshot(
@@ -495,13 +437,14 @@ class LocalMatchSimulator implements MatchSimulator {
             displayName: player.displayName,
             isBot: player.isBot,
             position: player.position,
-            cash: player.cash,
-            propertyIds: player.propertyIds,
+            tickets: player.tickets,
+            visitedAttractionIds: player.visitedAttractionIds.toList(),
             completedDistricts: _completedDistricts(player),
+            memoryPoints: player.memoryPoints,
             minigamePlacementPoints: player.minigamePlacementPoints,
           ),
       ],
-      properties: properties,
+      attractions: attractions,
       eventHistory: _events,
       result: _result,
     );
@@ -526,24 +469,22 @@ class _MutablePlayer {
     required this.id,
     required this.displayName,
     required this.isBot,
-    required this.cash,
+    required this.tickets,
   });
 
   final String id;
   final String displayName;
   final bool isBot;
   int position = 0;
-  int cash;
-  final List<String> propertyIds = <String>[];
+  int tickets;
+  final Set<String> visitedAttractionIds = <String>{};
+  int memoryPoints = 0;
   int minigamePlacementPoints = 0;
-  int? protectedUntilRound;
-  String? lastSabotageTargetId;
 }
 
-class _MutableProperty {
-  _MutableProperty({required this.definition});
+class _MutableAttraction {
+  _MutableAttraction({required this.definition});
 
-  final PropertyDefinition definition;
-  String? ownerPlayerId;
-  int? acquiredTurn;
+  final AttractionDefinition definition;
+  String? firstVisitorPlayerId;
 }

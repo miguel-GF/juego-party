@@ -15,65 +15,57 @@ class PlayerSnapshot {
     required this.displayName,
     required this.isBot,
     required this.position,
-    required this.cash,
-    required List<String> propertyIds,
+    required this.tickets,
+    required List<String> visitedAttractionIds,
     required List<String> completedDistricts,
+    required this.memoryPoints,
     required this.minigamePlacementPoints,
-  }) : propertyIds = UnmodifiableListView(propertyIds),
+  }) : visitedAttractionIds = UnmodifiableListView(visitedAttractionIds),
        completedDistricts = UnmodifiableListView(completedDistricts);
 
   final String id;
   final String displayName;
   final bool isBot;
   final int position;
-  final int cash;
-  final UnmodifiableListView<String> propertyIds;
+  final int tickets;
+  final UnmodifiableListView<String> visitedAttractionIds;
   final UnmodifiableListView<String> completedDistricts;
+  final int memoryPoints;
   final int minigamePlacementPoints;
 
-  int netWorth(Map<String, PropertySnapshot> properties) {
-    final propertyValue = propertyIds.fold<int>(
-      0,
-      (sum, id) => sum + (properties[id]?.purchasePrice ?? 0),
-    );
-    return cash + propertyValue + (completedDistricts.length * 10);
-  }
+  int get totalScore => memoryPoints + minigamePlacementPoints;
 }
 
-class PropertySnapshot {
-  const PropertySnapshot({
+class AttractionSnapshot {
+  const AttractionSnapshot({
     required this.id,
     required this.districtId,
-    required this.price,
-    required this.baseRent,
-    this.ownerPlayerId,
-    required this.acquiredTurn,
+    required this.name,
+    this.firstVisitorPlayerId,
   });
 
   final String id;
   final String districtId;
-  final int price;
-  final int baseRent;
-  final String? ownerPlayerId;
-  final int? acquiredTurn;
-
-  int get purchasePrice => price;
+  final String name;
+  final String? firstVisitorPlayerId;
 }
 
 class PlayerStanding {
   const PlayerStanding({
     required this.playerId,
     required this.rank,
-    required this.netWorth,
-    required this.cash,
+    required this.totalScore,
+    required this.memoryPoints,
     required this.minigamePlacementPoints,
+    required this.tickets,
   });
 
   final String playerId;
   final int rank;
-  final int netWorth;
-  final int cash;
+  final int totalScore;
+  final int memoryPoints;
   final int minigamePlacementPoints;
+  final int tickets;
 }
 
 class MatchResult {
@@ -93,11 +85,11 @@ class MatchSnapshot {
     required this.turnNumber,
     required this.activePlayerId,
     required List<PlayerSnapshot> players,
-    required List<PropertySnapshot> properties,
+    required List<AttractionSnapshot> attractions,
     required List<GameEvent> eventHistory,
     this.result,
   }) : players = UnmodifiableListView(players),
-       properties = UnmodifiableListView(properties),
+       attractions = UnmodifiableListView(attractions),
        eventHistory = UnmodifiableListView(eventHistory);
 
   final String matchId;
@@ -106,17 +98,15 @@ class MatchSnapshot {
   final int turnNumber;
   final String? activePlayerId;
   final UnmodifiableListView<PlayerSnapshot> players;
-  final UnmodifiableListView<PropertySnapshot> properties;
+  final UnmodifiableListView<AttractionSnapshot> attractions;
   final UnmodifiableListView<GameEvent> eventHistory;
   final MatchResult? result;
 
-  Map<String, PropertySnapshot> get propertiesById =>
-      <String, PropertySnapshot>{
-        for (final property in properties) property.id: property,
+  Map<String, AttractionSnapshot> get attractionsById =>
+      <String, AttractionSnapshot>{
+        for (final attraction in attractions) attraction.id: attraction,
       };
 
   PlayerSnapshot player(String id) =>
       players.firstWhere((player) => player.id == id);
-
-  int netWorthOf(PlayerSnapshot player) => player.netWorth(propertiesById);
 }

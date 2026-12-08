@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'travel_game_models.dart';
+
 enum MinigameId { coinHunt, perfectBrake, flashMemory }
 
 class MinigameDefinition {
@@ -13,6 +15,7 @@ class MinigameDefinition {
     required this.durationSeconds,
     required this.icon,
     required this.accent,
+    this.supportedModes = TravelRoundMode.values,
   });
 
   final MinigameId id;
@@ -22,6 +25,7 @@ class MinigameDefinition {
   final int durationSeconds;
   final IconData icon;
   final Color accent;
+  final List<TravelRoundMode> supportedModes;
 }
 
 const Map<MinigameId, MinigameDefinition> minigameDefinitions =
@@ -34,6 +38,11 @@ const Map<MinigameId, MinigameDefinition> minigameDefinitions =
         durationSeconds: 20,
         icon: Icons.monetization_on_rounded,
         accent: Color(0xFFFFD166),
+        supportedModes: <TravelRoundMode>[
+          TravelRoundMode.freeForAll,
+          TravelRoundMode.twoVsTwo,
+          TravelRoundMode.threeVsOne,
+        ],
       ),
       MinigameId.perfectBrake: MinigameDefinition(
         id: MinigameId.perfectBrake,
@@ -43,6 +52,11 @@ const Map<MinigameId, MinigameDefinition> minigameDefinitions =
         durationSeconds: 20,
         icon: Icons.speed_rounded,
         accent: Color(0xFF54E1FF),
+        supportedModes: <TravelRoundMode>[
+          TravelRoundMode.freeForAll,
+          TravelRoundMode.twoVsTwo,
+          TravelRoundMode.threeVsOne,
+        ],
       ),
       MinigameId.flashMemory: MinigameDefinition(
         id: MinigameId.flashMemory,
@@ -52,6 +66,11 @@ const Map<MinigameId, MinigameDefinition> minigameDefinitions =
         durationSeconds: 25,
         icon: Icons.grid_view_rounded,
         accent: Color(0xFFB98CFF),
+        supportedModes: <TravelRoundMode>[
+          TravelRoundMode.freeForAll,
+          TravelRoundMode.twoVsTwo,
+          TravelRoundMode.threeVsOne,
+        ],
       ),
     };
 
@@ -59,6 +78,13 @@ List<MinigameId> seededMinigameOrder(int seed) {
   final order = MinigameId.values.toList();
   order.shuffle(Random(seed));
   return order;
+}
+
+MinigameId minigameForRound(List<MinigameId> order, int round) {
+  if (order.isEmpty || round < 1) {
+    throw ArgumentError('Se necesita una ronda positiva y un orden no vacio.');
+  }
+  return order[(round - 1) % order.length];
 }
 
 int normalizeMinigameScore(MinigameId id, int rawScore) {

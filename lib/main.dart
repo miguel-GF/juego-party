@@ -90,7 +90,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Compra. Cobra. Sabotea.',
+              'Explora. Compite. Cuenta tu historia.',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 color: Colors.white70,
@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> {
               child: const Padding(
                 padding: EdgeInsets.all(18),
                 child: Text(
-                  'Prototipo local de Fase 1: seis rondas, cuatro jugadores, negocios, decisiones de sabotaje y un minijuego. La partida empieza sin cuenta ni red.',
+                  'Fiesta de viajes local: cuatro rondas, destinos, equipos, minijuegos y postales. Elige una parada, juega y completa tu álbum.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white, height: 1.35),
                 ),
@@ -135,7 +135,7 @@ class _HomePageState extends State<HomePage> {
             ],
             const SizedBox(height: 26),
             Text(
-              'Fase 1 • Greybox local',
+              'Fase 1 • Fiesta de viajes local',
               textAlign: TextAlign.center,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: Colors.white38,

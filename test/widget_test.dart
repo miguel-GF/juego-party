@@ -74,7 +74,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('MI PARTIDA'), findsOneWidget);
-    expect(find.textContaining('Patrimonio estimado'), findsOneWidget);
+    expect(find.textContaining('Puntuación del viaje'), findsOneWidget);
   });
 
   testWidgets('muestra la información propia durante el turno de un rival', (
@@ -96,20 +96,12 @@ void main() {
     for (var frame = 0; frame < 8; frame++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    final propertyPass = find.byKey(const ValueKey<String>('property-pass'));
-    final marketCoins = find.byKey(const ValueKey<String>('market-coins'));
-    final sabotageTarget = find.byKey(
-      const ValueKey<String>('sabotage-player-2'),
+    final eventTarget = find.byKey(
+      const ValueKey<String>('event-target-player-2'),
     );
-    if (propertyPass.evaluate().isNotEmpty) {
-      await tester.ensureVisible(propertyPass);
-      await tester.tap(propertyPass);
-    } else if (marketCoins.evaluate().isNotEmpty) {
-      await tester.ensureVisible(marketCoins);
-      await tester.tap(marketCoins);
-    } else if (sabotageTarget.evaluate().isNotEmpty) {
-      await tester.ensureVisible(sabotageTarget);
-      await tester.tap(sabotageTarget);
+    if (eventTarget.evaluate().isNotEmpty) {
+      await tester.ensureVisible(eventTarget);
+      await tester.tap(eventTarget);
     }
     await tester.pump(const Duration(milliseconds: 100));
     expect(

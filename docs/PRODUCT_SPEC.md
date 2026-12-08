@@ -17,6 +17,27 @@
 | Equipo supuesto | 1 desarrollador full-time con apoyo parcial de arte, audio y QA |
 | Meta del documento | Permitir que un equipo humano o una IA implemente la beta sin reinterpretar la visión |
 
+## 0.1 Override de la beta jugable actual
+
+La implementacion activa valida una fantasia de turista en un destino caotico,
+no una economia de propiedades. Esta seccion tiene precedencia sobre las
+reglas economicas historicas que permanezcan mas abajo como referencia.
+
+- Seis rondas y un minijuego despues de cada ronda.
+- Ocho atracciones coleccionables en cuatro zonas; todos pueden visitar las
+  mismas atracciones.
+- La puntuacion combina recuerdos y puestos de minijuego.
+- Los boletos son el unico recurso: sirven para un atajo de 2 casillas por 2
+  boletos.
+- Los eventos pueden ayudar, recuperar al ultimo jugador o activar como maximo
+  dos sabotajes estrategicos de hasta 2 boletos por partida.
+- Ningun evento elimina recuerdos ni saca a un jugador de la partida.
+- El objetivo de duracion es de 8-10 minutos.
+
+Las secciones de compra, renta, patrimonio, insolvencia y premios monetarios
+son historicas para el prototipo anterior; no forman parte del contrato beta
+actual.
+
 ## 1. Resumen normativo
 
 Las palabras **DEBE**, **NO DEBE**, **DEBERÍA** y **PUEDE** son requisitos:

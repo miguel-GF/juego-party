@@ -7,6 +7,13 @@ import 'package:audioplayers/audioplayers.dart';
 enum GameSound {
   roll,
   step,
+  travelDeparture,
+  destinationReveal,
+  minigameStart,
+  postcardShutter,
+  nextStop,
+  crowdApplause,
+  albumComplete,
   coin,
   pay,
   buy,
@@ -156,6 +163,69 @@ class ProceduralAudioLibrary {
         GameSound.step => _render(.09, (time, _) {
           final envelope = math.exp(-time * 35);
           return math.sin(time * math.pi * 2 * 145) * envelope * .7;
+        }),
+        GameSound.travelDeparture => _render(.7, (time, _) {
+          final notes = <double>[261.63, 329.63, 392.0, 523.25];
+          var sample = 0.0;
+          for (var index = 0; index < notes.length; index++) {
+            final start = index * .11;
+            if (time >= start) {
+              sample +=
+                  math.sin((time - start) * math.pi * 2 * notes[index]) *
+                  math.exp(-(time - start) * 4.8);
+            }
+          }
+          return sample * .2;
+        }),
+        GameSound.destinationReveal => _render(.72, (time, _) {
+          final sweep = 420 + time * 900;
+          return (math.sin(time * math.pi * 2 * sweep) * .45 +
+                  math.sin(time * math.pi * 2 * sweep * 1.5) * .2) *
+              math.sin(math.pi * time / .72);
+        }),
+        GameSound.minigameStart => _render(.5, (time, _) {
+          const notes = <double>[392, 523.25, 659.25];
+          var sample = 0.0;
+          for (var index = 0; index < notes.length; index++) {
+            final start = index * .1;
+            if (time >= start) {
+              sample +=
+                  math.sin((time - start) * math.pi * 2 * notes[index]) *
+                  math.exp(-(time - start) * 7);
+            }
+          }
+          return sample * .25;
+        }),
+        GameSound.postcardShutter => _render(.34, (time, _) {
+          final click =
+              math.sin(time * math.pi * 2 * 1700) * math.exp(-time * 28);
+          final sparkle =
+              math.sin(time * math.pi * 2 * 1240) * math.exp(-time * 10);
+          return click * .6 + sparkle * .22;
+        }),
+        GameSound.nextStop => _render(.5, (time, _) {
+          final frequency = time < .24 ? 392.0 : 587.33;
+          return math.sin(time * math.pi * 2 * frequency) *
+              math.exp(-time * 5) *
+              .35;
+        }),
+        GameSound.crowdApplause => _render(.62, (time, random) {
+          final noise = random.nextDouble() * 2 - 1;
+          return noise * math.exp(-time * 3.2) * .16 +
+              math.sin(time * math.pi * 2 * 740) * math.exp(-time * 8) * .12;
+        }, seed: 77),
+        GameSound.albumComplete => _render(.95, (time, _) {
+          const notes = <double>[392, 493.88, 587.33, 783.99];
+          var sample = 0.0;
+          for (var index = 0; index < notes.length; index++) {
+            final start = index * .13;
+            if (time >= start) {
+              sample +=
+                  math.sin((time - start) * math.pi * 2 * notes[index]) *
+                  math.exp(-(time - start) * 3.8);
+            }
+          }
+          return sample * .23;
         }),
         GameSound.coin => _render(.32, (time, _) {
           final envelope = math.exp(-time * 7);

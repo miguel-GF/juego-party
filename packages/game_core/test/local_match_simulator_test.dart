@@ -16,7 +16,7 @@ void main() {
     expect(snapshot.eventHistory.last.type, 'MATCH_COMPLETED');
     expect(
       snapshot.eventHistory.where((event) => event.type == 'MINIGAME_SELECTED'),
-      hasLength(3),
+      hasLength(6),
     );
     expect(
       snapshot.eventHistory.where((event) => event.type == 'ROUND_COMPLETED'),
@@ -31,55 +31,61 @@ void main() {
       seed: 99,
     ).runToCompletion();
 
-    expect(first.result!.winner.netWorth, second.result!.winner.netWorth);
+    expect(first.result!.winner.totalScore, second.result!.winner.totalScore);
     expect(
       first.eventHistory.map((event) => event.type).toList(),
       second.eventHistory.map((event) => event.type).toList(),
     );
     expect(
-      first.players.map((player) => player.cash).toList(),
-      second.players.map((player) => player.cash).toList(),
+      first.players.map((player) => player.tickets).toList(),
+      second.players.map((player) => player.tickets).toList(),
     );
   });
 
-  test(
-    'las propiedades tienen un único dueño y el efectivo no es negativo',
-    () {
-      for (var seed = 1; seed <= 50; seed++) {
-        final snapshot = LocalMatchSimulator(
-          matchId: 'invariant-$seed',
-          seed: seed,
-        ).runToCompletion();
-        final owners = <String, String>{};
+  test('las colecciones son validas y los boletos no son negativos', () {
+    final config = GameConfig.beta();
+    final attractionIds = config.attractions.map((item) => item.id).toSet();
 
-        for (final player in snapshot.players) {
-          expect(player.cash, greaterThanOrEqualTo(0));
-          for (final propertyId in player.propertyIds) {
-            expect(owners[propertyId], isNull);
-            owners[propertyId] = player.id;
-          }
-        }
-        for (final property in snapshot.properties) {
-          expect(property.ownerPlayerId, owners[property.id]);
-        }
+    for (var seed = 1; seed <= 50; seed++) {
+      final snapshot = LocalMatchSimulator(
+        matchId: 'invariant-$seed',
+        seed: seed,
+      ).runToCompletion();
+
+      for (final player in snapshot.players) {
+        expect(player.tickets, greaterThanOrEqualTo(0));
+        expect(
+          player.visitedAttractionIds.toSet(),
+          hasLength(player.visitedAttractionIds.length),
+        );
+        expect(
+          player.visitedAttractionIds.every(attractionIds.contains),
+          isTrue,
+        );
       }
-    },
-  );
-
-  test('la política de bot evita repetir objetivo consecutivo', () {
-    final snapshot = LocalMatchSimulator(
-      matchId: 'sabotage',
-      seed: 7,
-    ).runToCompletion();
-    final lastTargetByActor = <String, String?>{};
-
-    for (final event in snapshot.eventHistory.where(
-      (event) => event.type == 'SABOTAGE_RESOLVED',
-    )) {
-      final actor = event.data['actorId']! as String;
-      final target = event.data['targetId']! as String;
-      expect(target, isNot(lastTargetByActor[actor]));
-      lastTargetByActor[actor] = target;
     }
   });
+
+  test('el sabotaje estrategico es limitado y nunca quita recuerdos', () {
+    var observed = 0;
+    for (var seed = 1; seed <= 50; seed++) {
+      final snapshot = LocalMatchSimulator(
+        matchId: 'sabotage-$seed',
+        seed: seed,
+      ).runToCompletion();
+      final sabotageEvents = snapshot.eventHistory.where(
+        (event) => event.type == 'STRATEGIC_SABOTAGE',
+      );
+
+      observed += sabotageEvents.length;
+      expect(sabotageEvents.length, lessThanOrEqualTo(configMaxConflicts));
+      for (final event in sabotageEvents) {
+        expect(event.data['actorId'], isNot(event.data['targetId']));
+        expect(event.data['amount'], inInclusiveRange(0, 2));
+      }
+    }
+    expect(observed, greaterThan(0));
+  });
 }
+
+const configMaxConflicts = 2;

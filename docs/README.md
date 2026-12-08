@@ -2,6 +2,13 @@
 
 Esta carpeta contiene toda la planeación y las decisiones del proyecto.
 
+## Beta jugable activa
+
+La beta actual valida una experiencia de turismo caotico: atracciones,
+recuerdos, boletos, eventos ligeros y un minijuego al final de cada ronda.
+Las propiedades, rentas e impuestos pertenecen al prototipo anterior y no
+deben volver al flujo activo sin una nueva decision de producto.
+
 ## Fuente de verdad actual
 
 - [PRODUCT_SPEC.md](PRODUCT_SPEC.md): visión, alcance de la beta, reglas,
@@ -39,4 +46,4 @@ El proyecto está en preproducción. La Fase 0 ya dejó el dominio, simulador y
 esqueleto Flutter listos; la fase activa es **Fase 1 — Greybox local jugable**.
 La app ya permite probar localmente el tablero 2.5D renderizado con Flame,
 bots,
-negocios, sabotaje, mercado, minijuego, resultados y revancha.
+atracciones, recuerdos, boletos, eventos, minijuegos, resultados y revancha.

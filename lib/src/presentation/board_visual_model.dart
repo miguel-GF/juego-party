@@ -5,6 +5,10 @@ import 'dart:ui' as ui;
 enum BoardVisualMarker {
   none,
   start,
+  attraction,
+  ticket,
+  photo,
+  festival,
   business,
   event,
   market,

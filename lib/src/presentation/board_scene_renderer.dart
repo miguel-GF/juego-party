@@ -398,6 +398,7 @@ class BoardSceneRenderer {
     switch (marker) {
       case BoardVisualMarker.start:
         canvas.drawCircle(center + const ui.Offset(0, -1), 7, paint);
+      case BoardVisualMarker.attraction:
       case BoardVisualMarker.business:
         canvas.drawRect(
           ui.Rect.fromCenter(
@@ -414,6 +415,7 @@ class BoardSceneRenderer {
           2,
           ui.Paint()..color = const ui.Color(0xFF5E3A8D),
         );
+      case BoardVisualMarker.ticket:
       case BoardVisualMarker.market:
         canvas.drawRect(
           ui.Rect.fromCenter(
@@ -423,6 +425,8 @@ class BoardSceneRenderer {
           ),
           paint,
         );
+      case BoardVisualMarker.photo:
+      case BoardVisualMarker.festival:
       case BoardVisualMarker.tax:
       case BoardVisualMarker.bonus:
       case BoardVisualMarker.sabotage:

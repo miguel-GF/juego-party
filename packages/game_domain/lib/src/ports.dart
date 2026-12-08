@@ -16,69 +16,61 @@ abstract interface class MatchSimulatorFactory {
   MatchSimulator create({required String matchId, required int seed});
 }
 
-enum PropertyDecision { buy, decline }
-
-enum MarketDecision { coins, protection }
-
 class PlayerView {
   PlayerView({
     required this.playerId,
-    required this.cash,
-    required this.netWorth,
+    required this.tickets,
+    required this.totalScore,
+    required this.memoryPoints,
     required this.isLeader,
-    required List<String> propertyIds,
+    required List<String> visitedAttractionIds,
     required List<String> completedDistricts,
-  }) : propertyIds = UnmodifiableListView(propertyIds),
+  }) : visitedAttractionIds = UnmodifiableListView(visitedAttractionIds),
        completedDistricts = UnmodifiableListView(completedDistricts);
 
   final String playerId;
-  final int cash;
-  final int netWorth;
+  final int tickets;
+  final int totalScore;
+  final int memoryPoints;
   final bool isLeader;
-  final UnmodifiableListView<String> propertyIds;
+  final UnmodifiableListView<String> visitedAttractionIds;
   final UnmodifiableListView<String> completedDistricts;
 }
 
-class PropertyOffer {
-  const PropertyOffer({
+class RouteOffer {
+  const RouteOffer({
     required this.player,
-    required this.propertyId,
-    required this.price,
-    required this.canAfford,
-    required this.completesDistrict,
+    required this.cost,
+    required this.distance,
   });
 
   final PlayerView player;
-  final String propertyId;
-  final int price;
-  final bool canAfford;
-  final bool completesDistrict;
+  final int cost;
+  final int distance;
 }
 
-class MarketOffer {
-  const MarketOffer({required this.player});
-
-  final PlayerView player;
-}
-
-class SabotageTarget {
-  const SabotageTarget({
+class EventTarget {
+  const EventTarget({
     required this.playerId,
-    required this.cash,
-    required this.netWorth,
+    required this.tickets,
+    required this.totalScore,
   });
 
   final String playerId;
-  final int cash;
-  final int netWorth;
+  final int tickets;
+  final int totalScore;
 }
 
-class SabotageOffer {
-  SabotageOffer({required this.actor, required List<SabotageTarget> targets})
-    : targets = UnmodifiableListView(targets);
+class EventOffer {
+  EventOffer({
+    required this.actor,
+    required this.eventId,
+    required List<EventTarget> targets,
+  }) : targets = UnmodifiableListView(targets);
 
   final PlayerView actor;
-  final UnmodifiableListView<SabotageTarget> targets;
+  final String eventId;
+  final UnmodifiableListView<EventTarget> targets;
 }
 
 class MinigameContext {
@@ -88,14 +80,12 @@ class MinigameContext {
   final String minigameId;
 }
 
-/// Punto de extensión para bots, jugador humano, replay o un agente remoto.
-/// El motor de reglas sólo conoce decisiones, nunca widgets ni sockets.
+/// Punto de extensiÃ³n para bots, jugador humano, replay o un agente remoto.
+/// El motor de reglas sÃ³lo conoce decisiones, nunca widgets ni sockets.
 abstract interface class PlayerStrategy {
-  PropertyDecision chooseProperty(PropertyOffer offer);
+  bool useShortcut(RouteOffer offer);
 
-  MarketDecision chooseMarket(MarketOffer offer);
-
-  String? chooseSabotageTarget(SabotageOffer offer);
+  String? chooseEventTarget(EventOffer offer);
 
   int minigameScore(MinigameContext context);
 }

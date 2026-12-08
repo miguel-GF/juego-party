@@ -13,6 +13,18 @@ void main() {
     expect(first.toSet(), MinigameId.values.toSet());
   });
 
+  test('cada ronda activa un minijuego y no repite el anterior', () {
+    final order = seededMinigameOrder(20260729);
+    final rounds = [
+      for (var round = 1; round <= 6; round++) minigameForRound(order, round),
+    ];
+
+    expect(rounds, hasLength(6));
+    for (var index = 1; index < rounds.length; index++) {
+      expect(rounds[index], isNot(rounds[index - 1]));
+    }
+  });
+
   test('las puntuaciones se normalizan al intervalo de 0 a 100', () {
     expect(normalizeMinigameScore(MinigameId.coinHunt, 7), 35);
     expect(normalizeMinigameScore(MinigameId.coinHunt, -2), 0);

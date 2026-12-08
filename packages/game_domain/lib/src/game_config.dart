@@ -10,54 +10,46 @@ final class StartTile extends TileDefinition {
   const StartTile(super.id);
 }
 
-final class BusinessTile extends TileDefinition {
-  const BusinessTile(super.id, this.propertyId);
+final class AttractionTile extends TileDefinition {
+  const AttractionTile(super.id, this.attractionId);
 
-  final String propertyId;
+  final String attractionId;
 }
 
 final class EventTile extends TileDefinition {
   const EventTile(super.id);
 }
 
-final class MarketTile extends TileDefinition {
-  const MarketTile(super.id);
-}
-
-final class TaxTile extends TileDefinition {
-  const TaxTile(super.id, this.amount);
+final class TicketTile extends TileDefinition {
+  const TicketTile(super.id, this.amount);
 
   final int amount;
 }
 
-final class BonusTile extends TileDefinition {
-  const BonusTile(super.id, this.amount);
+final class PhotoTile extends TileDefinition {
+  const PhotoTile(super.id, this.points);
 
-  final int amount;
+  final int points;
 }
 
-final class SabotageTile extends TileDefinition {
-  const SabotageTile(super.id, this.amount);
-
-  final int amount;
+final class FestivalTile extends TileDefinition {
+  const FestivalTile(super.id);
 }
 
 final class RestTile extends TileDefinition {
   const RestTile(super.id);
 }
 
-class PropertyDefinition {
-  const PropertyDefinition({
+class AttractionDefinition {
+  const AttractionDefinition({
     required this.id,
     required this.districtId,
-    required this.price,
-    required this.baseRent,
+    required this.name,
   });
 
   final String id;
   final String districtId;
-  final int price;
-  final int baseRent;
+  final String name;
 }
 
 /// Valores de balance y tablero configurables, no constantes del motor.
@@ -66,66 +58,62 @@ class GameConfig {
     required this.players,
     required this.rounds,
     required this.boardSize,
-    required this.initialCash,
-    required this.startBonus,
+    required this.initialTickets,
+    required this.startBonusTickets,
     required this.maxDecisionSeconds,
-    required this.sabotageAmount,
-    required this.taxAmount,
-    required this.bonusAmount,
+    required this.shortcutCost,
+    required this.shortcutDistance,
+    required this.attractionVisitPoints,
+    required this.districtCompletionPoints,
+    required this.repeatVisitTickets,
+    required this.firstVisitorTickets,
+    required this.maxConflictEvents,
     required List<TileDefinition> board,
-    required List<PropertyDefinition> properties,
+    required List<AttractionDefinition> attractions,
   }) : board = UnmodifiableListView(board),
-       properties = UnmodifiableListView(properties);
+       attractions = UnmodifiableListView(attractions);
 
   factory GameConfig.beta() {
-    final properties = <PropertyDefinition>[
-      const PropertyDefinition(
+    final attractions = <AttractionDefinition>[
+      const AttractionDefinition(
         id: 'barrio_1',
         districtId: 'barrio',
-        price: 20,
-        baseRent: 4,
+        name: 'Mercado del Barrio',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'barrio_2',
         districtId: 'barrio',
-        price: 20,
-        baseRent: 4,
+        name: 'Plaza de Colores',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'centro_1',
         districtId: 'centro',
-        price: 25,
-        baseRent: 5,
+        name: 'Museo del Centro',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'centro_2',
         districtId: 'centro',
-        price: 25,
-        baseRent: 5,
+        name: 'Torre del Reloj',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'costa_1',
         districtId: 'costa',
-        price: 30,
-        baseRent: 6,
+        name: 'Muelle del Sol',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'costa_2',
         districtId: 'costa',
-        price: 30,
-        baseRent: 6,
+        name: 'Playa Escondida',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'premium_1',
         districtId: 'premium',
-        price: 35,
-        baseRent: 7,
+        name: 'Mirador de las Estrellas',
       ),
-      const PropertyDefinition(
+      const AttractionDefinition(
         id: 'premium_2',
         districtId: 'premium',
-        price: 35,
-        baseRent: 7,
+        name: 'Jardín Secreto',
       ),
     ];
 
@@ -133,30 +121,34 @@ class GameConfig {
       players: 4,
       rounds: 6,
       boardSize: 16,
-      initialCash: 100,
-      startBonus: 15,
+      initialTickets: 3,
+      startBonusTickets: 1,
       maxDecisionSeconds: 8,
-      sabotageAmount: 8,
-      taxAmount: 8,
-      bonusAmount: 10,
-      properties: properties,
+      shortcutCost: 2,
+      shortcutDistance: 2,
+      attractionVisitPoints: 2,
+      districtCompletionPoints: 3,
+      repeatVisitTickets: 1,
+      firstVisitorTickets: 1,
+      maxConflictEvents: 2,
+      attractions: attractions,
       board: <TileDefinition>[
         const StartTile('start'),
-        const BusinessTile('business_barrio_1', 'barrio_1'),
+        const AttractionTile('attraction_barrio_1', 'barrio_1'),
         const EventTile('event_1'),
-        const BusinessTile('business_barrio_2', 'barrio_2'),
-        const MarketTile('market'),
-        const BusinessTile('business_centro_1', 'centro_1'),
-        const TaxTile('tax', 8),
-        const BusinessTile('business_centro_2', 'centro_2'),
-        const BonusTile('bonus', 10),
+        const AttractionTile('attraction_barrio_2', 'barrio_2'),
+        const TicketTile('ticket_kiosk', 2),
+        const AttractionTile('attraction_centro_1', 'centro_1'),
+        const FestivalTile('festival'),
+        const AttractionTile('attraction_centro_2', 'centro_2'),
+        const PhotoTile('photo_spot', 1),
         const EventTile('event_2'),
-        const BusinessTile('business_costa_1', 'costa_1'),
-        const SabotageTile('sabotage', 8),
-        const BusinessTile('business_costa_2', 'costa_2'),
+        const AttractionTile('attraction_costa_1', 'costa_1'),
+        const EventTile('event_3'),
+        const AttractionTile('attraction_costa_2', 'costa_2'),
         const RestTile('rest'),
-        const BusinessTile('business_premium_1', 'premium_1'),
-        const BusinessTile('business_premium_2', 'premium_2'),
+        const AttractionTile('attraction_premium_1', 'premium_1'),
+        const AttractionTile('attraction_premium_2', 'premium_2'),
       ],
     );
   }
@@ -164,37 +156,45 @@ class GameConfig {
   final int players;
   final int rounds;
   final int boardSize;
-  final int initialCash;
-  final int startBonus;
+  final int initialTickets;
+  final int startBonusTickets;
   final int maxDecisionSeconds;
-  final int sabotageAmount;
-  final int taxAmount;
-  final int bonusAmount;
+  final int shortcutCost;
+  final int shortcutDistance;
+  final int attractionVisitPoints;
+  final int districtCompletionPoints;
+  final int repeatVisitTickets;
+  final int firstVisitorTickets;
+  final int maxConflictEvents;
   final UnmodifiableListView<TileDefinition> board;
-  final UnmodifiableListView<PropertyDefinition> properties;
+  final UnmodifiableListView<AttractionDefinition> attractions;
 
   GameConfig copyWith({
     int? players,
     int? rounds,
-    int? initialCash,
-    int? startBonus,
+    int? initialTickets,
+    int? startBonusTickets,
     int? maxDecisionSeconds,
-    int? sabotageAmount,
-    int? taxAmount,
-    int? bonusAmount,
+    int? shortcutCost,
+    int? shortcutDistance,
+    int? maxConflictEvents,
   }) {
     return GameConfig(
       players: players ?? this.players,
       rounds: rounds ?? this.rounds,
       boardSize: boardSize,
-      initialCash: initialCash ?? this.initialCash,
-      startBonus: startBonus ?? this.startBonus,
+      initialTickets: initialTickets ?? this.initialTickets,
+      startBonusTickets: startBonusTickets ?? this.startBonusTickets,
       maxDecisionSeconds: maxDecisionSeconds ?? this.maxDecisionSeconds,
-      sabotageAmount: sabotageAmount ?? this.sabotageAmount,
-      taxAmount: taxAmount ?? this.taxAmount,
-      bonusAmount: bonusAmount ?? this.bonusAmount,
+      shortcutCost: shortcutCost ?? this.shortcutCost,
+      shortcutDistance: shortcutDistance ?? this.shortcutDistance,
+      attractionVisitPoints: attractionVisitPoints,
+      districtCompletionPoints: districtCompletionPoints,
+      repeatVisitTickets: repeatVisitTickets,
+      firstVisitorTickets: firstVisitorTickets,
+      maxConflictEvents: maxConflictEvents ?? this.maxConflictEvents,
       board: board,
-      properties: properties,
+      attractions: attractions,
     );
   }
 }
